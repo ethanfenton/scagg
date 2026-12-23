@@ -476,6 +476,32 @@ identical partitions for the same embedding.
 > expression, keep sample as a random effect (e.g. `dream`) or aggregate to
 > true pseudobulk.
 
+### Differential expression with metacells
+
+Metacells are meant to be used as **pseudoreplicates within a sample**, with
+a DE model that knows which metacells came from the same sample. A simulation
+benchmark ([`benchmarks/pseudoreplication`](benchmarks/pseudoreplication))
+with 8 donors (4 vs 4) and no true DE found:
+
+| Approach | Null genes with p < 0.05 (target 5 %) |
+|---|---:|
+| Single cells, Wilcoxon | 52 % |
+| Metacells, limma-voom with no sample block | 48 % |
+| Metacells, limma-voom + `duplicateCorrelation` (block = sample) | 13–14 % |
+| **Metacells, `dream` with `(1 \| sample)`** | **6 %** |
+| Pseudobulk, edgeR QL or limma-voom | 5–6 % |
+
+So, when the condition differs between samples:
+
+- Use `dream` (variancePartition) on metacells, e.g.
+  `dream(voomWithDreamWeights(dge, ~ condition + (1 | sample), meta), ~ condition + (1 | sample), meta)`.
+  limma `duplicateCorrelation` uses one correlation for all genes and too
+  many degrees of freedom, so it was anti-conservative here, with single
+  cells as well as with metacells.
+- Pseudobulk with edgeR or limma-voom was equally well calibrated and at
+  least as powerful in this simulation, so it remains the default for a
+  plain between-sample comparison.
+
 In all cases, expression is aggregated by **summing** raw counts.  If you are
 using normalised/scaled values (SCT slot), pass `layer=` pointing to the raw
 counts layer for biologically meaningful aggregation.

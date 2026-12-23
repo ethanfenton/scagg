@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `benchmarks/pseudoreplication`: simulation benchmark of metacells as
+  within-sample pseudoreplicates for DE (Wilcoxon, pseudobulk edgeR / DESeq2 /
+  limma-voom, limma `duplicateCorrelation`, dream), with a report and figures.
+- README: "Differential expression with metacells" section summarising it.
+
 ## 0.3.0 — 2026-10-16
 
 ### Added
