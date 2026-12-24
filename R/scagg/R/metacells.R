@@ -396,7 +396,8 @@
 #' @param so_obj A Seurat object.
 #' @param group_vars Character vector of metadata column names to group by,
 #'   e.g. \code{c("cell_type", "sample")}.
-#' @param cell_size Target cells per metacell.
+#' @param cell_size Target cells per metacell (default 10).  Ignored when
+#'   \code{optimize_size = TRUE}.
 #' @param cell_min Minimum cells required to form at least one metacell.
 #'   Default: 70\% of \code{cell_size} (7 for size 10, 15 for size 25).
 #' @param meta_vars Metadata columns to carry into the metacell object.
@@ -445,6 +446,21 @@
 #' @param scale_factor Target sum used in normalisation (Seurat default 1e4).
 #'   \code{NULL} (default) infers it from the data.
 #'
+#' @param optimize_size If \code{TRUE}, pick \code{cell_size} from the data
+#'   with a quick planted-response check (see \code{\link{estimate_cell_size}}).
+#'   Takes seconds to a few minutes.  Default \code{FALSE}: use
+#'   \code{cell_size}.
+#' @param response_frac With \code{optimize_size}: assumed fraction of a
+#'   cluster's treated cells that respond (default 0.3).  Lower values favour
+#'   smaller metacells.
+#' @param sample_col With \code{optimize_size}: metadata column with the donor
+#'   / sample.  Default: the last of \code{group_vars}.  Other
+#'   \code{group_vars} are treated as clusters, and the check runs in each.
+#' @param size_check_args With \code{optimize_size}: a list of extra arguments
+#'   for \code{\link{estimate_cell_size}}, e.g.
+#'   \code{list(condition_col = "condition", control = "ctrl")}, \code{sizes}
+#'   or \code{n_reps}.
+#'
 #' @details Cells are only ever pooled with cells that share every value of
 #'   \code{group_vars}: put your sample column in \code{group_vars} (e.g.
 #'   \code{c("cell_type", "sample")}) so that no metacell mixes samples.  The
@@ -455,6 +471,9 @@
 #'     \item{\code{obj}}{The aggregated Seurat object.}
 #'     \item{\code{membership}}{A data frame mapping every input cell to its
 #'       metacell ID (or "unassigned").}
+#'     \item{\code{cell_size}}{The cell size used.}
+#'     \item{\code{size_check}}{With \code{optimize_size = TRUE}, the output
+#'       of \code{\link{estimate_cell_size}}.}
 #'   }
 #'
 #' @examples
@@ -471,7 +490,7 @@
 make_metacells_by_size <- function(
     so_obj,
     group_vars,
-    cell_size,
+    cell_size   = 10L,
     cell_min    = NULL,
     meta_vars   = NULL,
     assays      = "SCT",
@@ -487,11 +506,40 @@ make_metacells_by_size <- function(
     from_log    = FALSE,
     mean_normalized = FALSE,
     total_col   = NULL,
-    scale_factor = NULL
+    scale_factor = NULL,
+    optimize_size = FALSE,
+    response_frac = 0.3,
+    sample_col  = NULL,
+    size_check_args = list()
 ) {
   .check_value_args(from_log, mean_normalized)
   method <- match.arg(method)
   if (n_init_pcs < 1L) stop("[scagg] n_init_pcs must be >= 1")
+  size_check <- NULL
+  if (optimize_size) {
+    bad <- intersect(names(size_check_args),
+                     c("so_obj", "sample_col", "group_vars", "response_frac", "assay",
+                       "from_log", "total_col", "scale_factor"))
+    if (length(bad)) {
+      stop(sprintf("[scagg] set %s directly, not in size_check_args",
+                   paste(bad, collapse = ", ")))
+    }
+    if (is.null(sample_col)) {
+      sample_col <- group_vars[length(group_vars)]
+      message(sprintf(paste0("[scagg] size check: using '%s' as the donor column ",
+                             "(set sample_col to change)"), sample_col))
+    }
+    if (!sample_col %in% group_vars) {
+      stop(sprintf("[scagg] sample_col '%s' must be one of group_vars (%s)",
+                   sample_col, paste(group_vars, collapse = ", ")))
+    }
+    size_check <- do.call(estimate_cell_size, c(list(
+      so_obj, sample_col, group_vars = group_vars, response_frac = response_frac,
+      assay = assays[1], from_log = from_log, total_col = total_col,
+      scale_factor = scale_factor), size_check_args))
+    cell_size <- size_check$cell_size
+  }
+  if (!is.numeric(cell_size) || cell_size < 1) stop("[scagg] cell_size must be >= 1")
   if (is.null(cell_min)) cell_min <- .default_cell_min(cell_size)
   if (is.null(meta_vars)) {
     meta_vars <- setdiff(colnames(so_obj@meta.data), group_vars)
@@ -514,10 +562,17 @@ make_metacells_by_size <- function(
   so_obj@meta.data <- mdata
 
   extra <- if (is.null(emb)) NULL else .compactness_table(mdata, emb, group_vars, seed)
-  .finish(so_obj, group_vars, meta_vars, assays, save_membership, mdata, idents_col,
-          extra_meta = extra, normalize = normalize,
-          values = list(from_log = from_log, mean_normalized = mean_normalized,
-                        total_col = total_col, scale_factor = scale_factor))
+  res <- .finish(so_obj, group_vars, meta_vars, assays, save_membership, mdata,
+                 idents_col, extra_meta = extra, normalize = normalize,
+                 values = list(from_log = from_log, mean_normalized = mean_normalized,
+                               total_col = total_col, scale_factor = scale_factor))
+  res$obj@misc$scagg_cell_size <- as.integer(cell_size)
+  res$cell_size <- as.integer(cell_size)
+  if (!is.null(size_check)) {
+    res$obj@misc$scagg_size_check <- size_check
+    res$size_check <- size_check
+  }
+  res
 }
 
 

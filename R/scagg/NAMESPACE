@@ -3,6 +3,7 @@
 export(make_metacells_by_size)
 export(make_metacells_by_num)
 export(make_pseudobulk)
+export(estimate_cell_size)
 
 importFrom(dplyr, left_join)
 importFrom(stats, dist, median, setNames)

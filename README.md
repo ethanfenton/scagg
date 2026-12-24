@@ -112,7 +112,14 @@ falls 3–4×.
 
 Too few cells per metacell and the data stay sparse. Too many and
 responders are mixed back in with non-responders. Pooling 10–20 cells
-worked best.
+worked best here, with about 150–500 cells per donor.
+
+**Larger datasets often need larger metacells.** The best size grows with
+the number of cells per donor: in further simulations it was about 10 cells
+per metacell for ~100 cells per donor, 30 for ~300 and 80 for ~1,000, while
+sequencing depth changed it little. To pick the size for your data, run the
+size check (`optimize_size=True`, see
+[Choosing the metacell size](#choosing-the-metacell-size-optional)).
 
 #### 4. No extra false positives
 
@@ -126,7 +133,7 @@ does not.
 ### How to use it
 
 **1. Build similarity metacells** of about 20 cells within each donor (and
-cell type):
+cell type), or let scagg pick the size with `optimize_size=True`:
 
 ```python
 import scagg
@@ -424,7 +431,20 @@ In simulations covering 1,000 to 16,000 UMIs per cell and about 100 to 1,000
 cells per donor, the size it picked reached on average 96 % of the power of
 the best size. The best size grew with the number of cells per donor (about
 10 for ~100 cells per donor, 30 for ~300, 80 for ~1,000) and changed little
-with depth. The size check is available in Python only for now.
+with depth.
+
+In R, the same check gives the same results:
+
+```r
+res <- make_metacells_by_size(seurat_obj, group_vars = c("cell_type", "sample"),
+                              method = "similarity", reduction = "pca",
+                              optimize_size = TRUE, response_frac = 0.3,
+                              size_check_args = list(condition_col = "condition",
+                                                     control = "ctrl"))
+res$cell_size        # the size used
+res$size_check       # per-cluster and per-size results
+est <- estimate_cell_size(seurat_obj, "sample", group_vars = "cell_type")
+```
 
 ### Access results
 
