@@ -7,6 +7,8 @@
   single cells and pseudobulk for responses carried by part of a cell type,
   with figures and a three-step recipe.
 - `benchmarks/metacell_power`: the simulation benchmark behind it.
+- README: animation showing how similarity metacells are built
+  (`docs/scagg_metacells.gif`).
 
 ## 0.3.0 — 2026-10-16
 
