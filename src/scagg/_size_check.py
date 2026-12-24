@@ -186,20 +186,22 @@ def run_size_check(
     """
     if not 0 < response_frac <= 1:
         raise ValueError(f"response_frac must be in (0, 1], got {response_frac}")
-    if hasattr(counts, "toarray"):
-        counts = counts.toarray()
-    counts = np.rint(np.asarray(counts)).astype(np.int64)
     donor = np.asarray(donor).astype(str)
     donors, n_per = np.unique(donor, return_counts=True)
     if len(donors) < 4:
         raise ValueError(f"the size check needs at least 4 donors, found {len(donors)}")
 
-    # genes with pseudobulk CPM >= min_cpm in at least half of the donors
-    pb = np.vstack([counts[donor == d].sum(0) for d in donors])
+    # genes with pseudobulk CPM >= min_cpm in at least half of the donors,
+    # chosen before densifying so that only those genes are held in memory
+    pb = np.vstack([np.asarray(counts[donor == d].sum(0)).ravel() for d in donors])
     cpm = pb / np.maximum(pb.sum(1, keepdims=True), 1) * 1e6
-    counts = counts[:, (cpm >= min_cpm).sum(0) >= len(donors) // 2]
-    if counts.shape[1] < 50:
+    genes = np.nonzero((cpm >= min_cpm).sum(0) >= len(donors) // 2)[0]
+    if len(genes) < 50:
         raise ValueError("too few expressed genes for the size check")
+    counts = counts[:, genes]
+    if hasattr(counts, "toarray"):
+        counts = counts.toarray()
+    counts = np.rint(np.asarray(counts)).astype(np.int64)
 
     # every donor must give at least _MIN_UNITS metacells
     usable = sorted(int(s) for s in sizes if s >= 2 and n_per.min() // s >= _MIN_UNITS)
@@ -213,15 +215,25 @@ def run_size_check(
     rows = []
     for r in range(n_reps):
         X, is_b, sign = _plant(counts, donor, donors, rng, response_frac)
-        emb = _pca(X)
-        truth = sign != 0
-        for s in usable:
-            U, ud = _metacell_counts(X, donor, donors, emb, s)
-            p, diff = _tail_test(U, ud, donors, is_b)
-            hit = truth & (np.sign(diff) == sign)
-            rows.append(dict(rep=r, cell_size=s,
-                             metacells_per_donor=float(np.median(n_per // s)),
-                             power=_power_at_fdr(p, hit, truth.sum())))
+        res = _score_sizes(X, donor, donors, is_b, sign, _pca(X), usable)
+        rows.append(res.assign(rep=r))
+    return pd.concat(rows, ignore_index=True)[["rep", "cell_size", "metacells_per_donor",
+                                               "power"]]
+
+
+def _score_sizes(X, donor, donors, is_b, sign, emb, sizes) -> pd.DataFrame:
+    """Power at 5 % FDR of the donor-level tail test at each size, for one
+    planted dataset (deterministic given its inputs)."""
+    truth = sign != 0
+    n_per = np.array([(donor == d).sum() for d in donors])
+    rows = []
+    for s in sizes:
+        U, ud = _metacell_counts(X, donor, donors, emb, s)
+        p, diff = _tail_test(U, ud, donors, is_b)
+        hit = truth & (np.sign(diff) == sign)
+        rows.append(dict(cell_size=int(s),
+                         metacells_per_donor=float(np.median(n_per // s)),
+                         power=_power_at_fdr(p, hit, truth.sum())))
     return pd.DataFrame(rows)
 
 

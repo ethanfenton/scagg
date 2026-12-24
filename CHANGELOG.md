@@ -1,31 +1,36 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 — 2026-12-24
 
 ### Added
-- `make_metacells_by_size(..., optimize_size=True)` (CLI `--optimize-size`):
-  pick `cell_size` from the data with a quick planted-response check. A
-  known partial response is planted into the counts by binomial thinning,
-  and the size whose metacells recover it best with the donor-level tail
-  test is used. `response_frac` (CLI `--response-frac`, default 0.3) sets the
-  assumed share of a cluster's treated cells that respond. `sample_col`,
-  `size_check_kwargs` (`condition_col`/`control` to use control cells only,
-  `sizes`, `n_reps`, `seed`) configure it. Off by default.
-- `scagg.estimate_cell_size()`: run the size check alone; returns the
-  recommended size, the best size per cluster and per-size power.
-- `uns["scagg_cell_size"]` records the cell size used; with the check,
-  `uns["scagg_size_check"]` holds its results.
-
-### Changed
-- `cell_size` in `make_metacells_by_size` now defaults to 10 (it was
-  required). CLI `--cell-size` defaults to 10.
-
+- Optional data-driven metacell size, in Python and R.
+  `make_metacells_by_size(..., optimize_size=True)` (CLI `--optimize-size`)
+  picks `cell_size` with a quick planted-response check: a known partial
+  response is planted into the counts by binomial thinning, and the size
+  whose similarity metacells recover it best with the donor-level tail test
+  is used. `response_frac` (CLI `--response-frac`, default 0.3) sets the
+  assumed share of a cluster's treated cells that respond. `sample_col`
+  names the donor column; `size_check_kwargs` (Python) / `size_check_args`
+  (R) pass `condition_col`/`control` (use control cells only), `sizes`,
+  `n_reps` and `seed`. Off by default.
+- `estimate_cell_size()` (Python `scagg.estimate_cell_size`, R
+  `estimate_cell_size`): run the size check alone; returns the recommended
+  size, the best size per cluster and per-size power. Python and R give
+  identical results on the same planted data (shared test fixtures).
+- The cell size used is recorded: Python `uns["scagg_cell_size"]` (and
+  `uns["scagg_size_check"]` with the check); R `res$cell_size`,
+  `res$size_check` and `res$obj@misc`.
 - README: "Why metacells?" section showing when similarity metacells beat
   single cells and pseudobulk for responses carried by part of a cell type,
-  with figures and a three-step recipe.
-- `benchmarks/metacell_power`: the simulation benchmark behind it.
+  with figures and a three-step recipe, a note that larger datasets often
+  need larger metacells, and how to run the size check.
 - README: animation showing how similarity metacells are built
   (`docs/scagg_metacells.gif`).
+- `benchmarks/metacell_power`: the simulation benchmark behind it.
+
+### Changed
+- `cell_size` in `make_metacells_by_size` now defaults to 10 in Python and
+  R (it was required). CLI `--cell-size` defaults to 10.
 
 ## 0.3.0 — 2026-10-16
 
