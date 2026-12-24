@@ -54,6 +54,26 @@ pseudobulk, treated donors overlap with one of the control donors. As
 scagg metacells, three of the four treated donors have a group of
 responding metacells well above every control.*
 
+### How scagg builds metacells
+
+![How scagg builds metacells](docs/scagg_metacells.gif)
+
+Within each replicate and cell type, scagg takes each cell's coordinates in
+a reduced-dimension embedding (PCA, Harmony or scVI) and splits the cells by
+balanced recursive bisection:
+
+1. Order the cells along the first principal component of the current
+   subset.
+2. Cut them into two groups sized to hold whole metacells, then refine the
+   cut with a size-constrained 2-means step.
+3. Repeat on each group until every group is one metacell.
+4. Swap cells between neighbouring metacells when that makes them tighter.
+
+Raw counts are then summed within each metacell. Metacell sizes differ by at
+most one cell within each group, so differences in size do not bias
+comparisons, and the result is deterministic and traceable to the original
+cells.
+
 
 ### Results at a glance
 
