@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- README: "Why metacells?" section showing when similarity metacells beat
+  single cells and pseudobulk for responses carried by part of a cell type,
+  with figures and a three-step recipe.
+- `benchmarks/metacell_power`: the simulation benchmark behind it.
+
 ## 0.3.0 — 2026-10-16
 
 ### Added

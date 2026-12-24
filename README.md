@@ -25,6 +25,141 @@ Full cell → metacell traceability is built in.
 
 ---
 
+## Why metacells? Finding responses that only some cells show
+
+> All numbers below come from simulations (see *How this was tested*).
+
+Many treatments reach only some of the cells in a cell type: a drug that
+some cells take up, an immediate-early gene burst, a stimulus with uneven
+exposure, or sparse viral delivery. Standard single-cell DE workflows handle
+this case badly, in two different ways:
+
+- **Single cells are too sparse.** For a typical gene, most cells show zero
+  counts, so a test on single cells is mostly measuring noise. If cells are
+  treated as independent replicates, it also produces large numbers of
+  false positives.
+- **Pseudobulk averages the response away.** Summing every cell in a donor
+  removes the noise, but it also mixes the few responding cells with the
+  many that didn't respond. A 6× change in responders becomes about 2.6×
+  in the donor average.
+
+**scagg metacells sit in between.** Pooling 10–20 *similar* cells removes
+the sparsity, and because responding cells resemble each other, they stay
+together instead of being diluted.
+
+![One gene, three resolutions](benchmarks/metacell_power/figures/fig1_example_gene.png)
+
+*The same gene seen three ways. As single cells, it is mostly zeros. As
+pseudobulk, treated donors overlap with one of the control donors. As
+scagg metacells, three of the four treated donors have a group of
+responding metacells well above every control.*
+
+
+### Results at a glance
+
+| | Single cells | **scagg metacells** | Pseudobulk |
+|---|---|---|---|
+| Zeros in the data (median gene) | 59 % | **0 %** (10+ cells) | 0 % |
+| Genes found, 100 % of treated cells respond | 74 % | 84 % | **91 %** |
+| Genes found, 50 % respond | 29 % | **63 %** | 33 % |
+| Genes found, 30 % respond | 13 % | **52 %** | 16 % |
+| Genes found, 20 % respond | 5 % | **26 %** | 3 % |
+| False positives, no true effect (target 5 %) | 2.7 % ¹ | **3.8 %** | 5.1 % |
+
+*Genes found = share of true DE genes detected at a 5 % false discovery
+rate. ¹ With a donor-level test. Treating cells as independent replicates
+(Wilcoxon) gave 52 % false positives.*
+
+#### 1. Metacells find partial responses
+
+![Power vs share of responding cells](benchmarks/metacell_power/figures/fig2_power.png)
+
+When only some cells respond, metacells found **2–9× more true DE genes**
+than pseudobulk. They won in every one of 30 simulated datasets. When every
+cell responds, pseudobulk is best, and metacells keep 92 % of its power.
+
+#### 2. Pooling removes the sparsity
+
+![Zeros and noise vs cells pooled](benchmarks/metacell_power/figures/fig3_sparsity.png)
+
+Pooling just 5 similar cells cuts zero values from 59 % to 9 %. With 10 or
+more cells, they disappear for the median gene, and noise within a donor
+falls 3–4×.
+
+#### 3. Pool 10–20 cells
+
+![Sweet spot](benchmarks/metacell_power/figures/fig4_sweet_spot.png)
+
+Too few cells per metacell and the data stay sparse. Too many and
+responders are mixed back in with non-responders. Pooling 10–20 cells
+worked best.
+
+#### 4. No extra false positives
+
+![False positives](benchmarks/metacell_power/figures/fig5_false_positives.png)
+
+The metacell test compares **donors**, not cells, so it keeps false
+positives at or below the 5 % target. Treating single cells as replicates
+does not.
+
+
+### How to use it
+
+**1. Build similarity metacells** of about 20 cells within each donor (and
+cell type):
+
+```python
+import scagg
+mc = scagg.make_metacells_by_size(
+    adata, group_vars=["cell_type", "sample"], cell_size=20,
+    method="similarity", use_rep="X_pca", layer="counts",
+)
+```
+
+```r
+res <- make_metacells_by_size(seurat_obj, group_vars = c("cell_type", "sample"),
+                              cell_size = 20, method = "similarity", reduction = "pca")
+```
+
+**2. Summarise each donor.** For each donor and gene, take the 90th and 10th
+percentile of metacell log-CPM. That gives one value per donor.
+
+**3. Compare donors with limma.** Run `lmFit` + `eBayes(trend = TRUE)` once on
+the 90th and once on the 10th percentile, then combine as
+`p = min(1, 2 × min(p_upper, p_lower))`. Up-regulation shows in the upper tail
+and down-regulation in the lower one.
+
+### When to use which
+
+| Your data | Use |
+|---|---|
+| Response expected in only part of a cell type | **scagg similarity metacells + donor-level test** |
+| Whole cell type shifts together | Pseudobulk (`make_pseudobulk`) + edgeR or limma-voom |
+| Only 2–3 donors per group, or fewer than ~80 cells per donor | Pseudobulk |
+| Need to see heterogeneity inside a cluster (plots, correlations) | scagg similarity metacells |
+
+What doesn't help:
+
+- Mixed models on metacells (dream, limma `duplicateCorrelation`) did not
+  beat pseudobulk in our tests. The gain comes from similarity pooling and
+  the donor-level tail test.
+- Very sparse responses (about 5 % of cells or fewer), or responses too
+  weak to show in the embedding, were hard for every method.
+
+### How this was tested
+
+- **Simulated data:** 8 donors (4 control, 4 treated), 150–500 cells each,
+  real donor-to-donor variation and cell sub-states, 10 % of genes DE.
+- **Responder fraction:** only 20–100 % of treated cells carry the
+  response.
+- **Same test at every resolution:** from single cells, through metacells
+  of 3–50 cells, to pseudobulk. 10 datasets per setting.
+- **Fair comparison:** power is measured at a matched 5 % false discovery
+  rate.
+- **Code and full results:** [`benchmarks/metacell_power/`](benchmarks/metacell_power).
+
+---
+
 ## Installation
 
 ### Python
@@ -475,6 +610,8 @@ identical partitions for the same embedding.
 > from the same sample *more* different from one another. For differential
 > expression, keep sample as a random effect (e.g. `dream`) or aggregate to
 > true pseudobulk.
+> For responses carried by only part of a cell type, see
+> [Why metacells?](#why-metacells-finding-responses-that-only-some-cells-show).
 
 In all cases, expression is aggregated by **summing** raw counts.  If you are
 using normalised/scaled values (SCT slot), pass `layer=` pointing to the raw
