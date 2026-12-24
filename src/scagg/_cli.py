@@ -74,8 +74,22 @@ def _build_parser() -> argparse.ArgumentParser:
     sp_sz = sub.add_parser("metacells-by-size",
                             help="Create metacells of approximately N cells")
     _add_common(sp_sz)
-    sp_sz.add_argument("--cell-size", "-c", type=int, required=True, metavar="N",
-                       help="Target cells per metacell")
+    sp_sz.add_argument("--cell-size", "-c", type=int, default=10, metavar="N",
+                       help="Target cells per metacell [default: 10]")
+    sp_sz.add_argument("--optimize-size", action="store_true",
+                       help="Pick the cell size from the data with a quick planted-"
+                            "response check (overrides --cell-size)")
+    sp_sz.add_argument("--response-frac", type=float, default=0.3, metavar="F",
+                       help="With --optimize-size: assumed fraction of a cluster's "
+                            "treated cells that respond [default: 0.3]")
+    sp_sz.add_argument("--sample-col", metavar="COL",
+                       help="With --optimize-size: obs column with the donor/sample "
+                            "(default: last of --group-vars)")
+    sp_sz.add_argument("--condition-col", metavar="COL",
+                       help="With --optimize-size and --control: run the check on "
+                            "control cells only")
+    sp_sz.add_argument("--control", metavar="VALUE",
+                       help="Control value of --condition-col")
     sp_sz.add_argument("--cell-min", type=int, default=None, metavar="N",
                        help="Minimum cells to form a metacell group "
                             "(default: 70%% of --cell-size)")
@@ -138,8 +152,13 @@ def main(argv: list[str] | None = None) -> None:
             n_init_pcs=args.n_init_pcs, **kwargs,
         )
         if args.command == "metacells-by-size":
+            check_kw = None
+            if args.condition_col is not None:
+                check_kw = dict(condition_col=args.condition_col, control=args.control)
             result = make_metacells_by_size(
-                adata, cell_size=args.cell_size, cell_min=args.cell_min, **mc_kwargs,
+                adata, cell_size=args.cell_size, cell_min=args.cell_min,
+                optimize_size=args.optimize_size, response_frac=args.response_frac,
+                sample_col=args.sample_col, size_check_kwargs=check_kw, **mc_kwargs,
             )
         else:
             result = make_metacells_by_num(

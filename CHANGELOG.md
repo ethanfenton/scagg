@@ -3,6 +3,23 @@
 ## Unreleased
 
 ### Added
+- `make_metacells_by_size(..., optimize_size=True)` (CLI `--optimize-size`):
+  pick `cell_size` from the data with a quick planted-response check. A
+  known partial response is planted into the counts by binomial thinning,
+  and the size whose metacells recover it best with the donor-level tail
+  test is used. `response_frac` (CLI `--response-frac`, default 0.3) sets the
+  assumed share of a cluster's treated cells that respond. `sample_col`,
+  `size_check_kwargs` (`condition_col`/`control` to use control cells only,
+  `sizes`, `n_reps`, `seed`) configure it. Off by default.
+- `scagg.estimate_cell_size()`: run the size check alone; returns the
+  recommended size, the best size per cluster and per-size power.
+- `uns["scagg_cell_size"]` records the cell size used; with the check,
+  `uns["scagg_size_check"]` holds its results.
+
+### Changed
+- `cell_size` in `make_metacells_by_size` now defaults to 10 (it was
+  required). CLI `--cell-size` defaults to 10.
+
 - README: "Why metacells?" section showing when similarity metacells beat
   single cells and pseudobulk for responses carried by part of a cell type,
   with figures and a three-step recipe.

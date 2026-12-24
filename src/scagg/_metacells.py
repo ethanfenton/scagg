@@ -34,6 +34,7 @@ from ._lognorm import (
     warn_if_not_counts as _warn_if_not_counts,
 )
 from ._partition import compactness as _compactness
+from ._size_check import estimate_cell_size as _estimate_cell_size
 
 _METHODS = ("random", "similarity")
 
@@ -117,8 +118,12 @@ def make_pseudobulk(
 def make_metacells_by_size(
     adata: ad.AnnData,
     group_vars: str | Sequence[str],
-    cell_size: int,
+    cell_size: int = 10,
     *,
+    optimize_size: bool = False,
+    response_frac: float = 0.3,
+    sample_col: str | None = None,
+    size_check_kwargs: dict | None = None,
     cell_min: int | None = None,
     meta_vars: Sequence[str] | None = None,
     layer: str | None = None,
@@ -149,7 +154,26 @@ def make_metacells_by_size(
         Obs column(s) that define independent grouping strata. Metacells are
         created separately within each combination, e.g. ``["cell_type", "sample"]``.
     cell_size:
-        Target number of cells per metacell.
+        Target number of cells per metacell (default 10).  Ignored when
+        *optimize_size* is ``True``.
+    optimize_size:
+        ``True`` runs a quick check that picks *cell_size* from the data
+        (see :func:`scagg.estimate_cell_size`): a known partial response is
+        planted into the counts by thinning, and the size whose similarity
+        metacells recover it best with a donor-level test is used.  Takes
+        seconds to a few minutes.  Default ``False``: use *cell_size*.
+    response_frac:
+        With *optimize_size*: assumed fraction of a cluster's treated cells
+        that respond (default 0.3).  Lower values favour smaller metacells.
+    sample_col:
+        With *optimize_size*: obs column with the donor / sample of each cell.
+        Default: the last of *group_vars*.  Other *group_vars* are treated as
+        clusters, and the check runs in each one.
+    size_check_kwargs:
+        With *optimize_size*: extra arguments for
+        :func:`scagg.estimate_cell_size`, e.g.
+        ``{"condition_col": "condition", "control": "ctrl"}`` to run the
+        check on control cells only, ``sizes`` or ``n_reps``.
     cell_min:
         Minimum cells required to form at least one metacell.
         Default: 70 % of *cell_size* (7 for cell_size=10, 15 for cell_size=25).
@@ -214,6 +238,14 @@ def make_metacells_by_size(
     group_vars = list(group_vars)
     _check_value_args(from_log, mean_normalized)
 
+    size_check = None
+    if optimize_size:
+        size_check = _run_size_check(adata, group_vars, sample_col, response_frac, layer,
+                                     from_log, total_col, scale_factor, size_check_kwargs)
+        cell_size = size_check["cell_size"]
+    if cell_size < 1:
+        raise ValueError(f"cell_size must be >= 1, got {cell_size!r}")
+
     if cell_min is None:
         cell_min = _default_cell_min(cell_size)
 
@@ -225,7 +257,7 @@ def make_metacells_by_size(
     obs = _assign_by_size(obs, group_vars, cell_size, cell_min, rng, "metacell_id",
                           emb=emb, refine=refine, n_init_pcs=n_init_pcs)
 
-    return _build_result(
+    result = _build_result(
         adata=adata,
         obs_with_mc=obs,
         group_vars=group_vars,
@@ -238,6 +270,34 @@ def make_metacells_by_size(
         emb=emb,
         seed=seed,
     )
+    result.uns["scagg_cell_size"] = int(cell_size)
+    if size_check is not None:
+        result.uns["scagg_size_check"] = {
+            "response_frac": size_check["response_frac"],
+            "per_cluster": size_check["per_cluster"],
+            "results": size_check["results"],
+        }
+    return result
+
+
+def _run_size_check(adata, group_vars, sample_col, response_frac, layer,
+                    from_log, total_col, scale_factor, kwargs) -> dict:
+    """Run :func:`estimate_cell_size` for ``make_metacells_by_size``."""
+    kwargs = dict(kwargs or {})
+    for k in ("sample_col", "group_vars", "response_frac", "layer", "counts"):
+        if k in kwargs:
+            raise ValueError(f"set {k} directly, not in size_check_kwargs")
+    if sample_col is None:
+        sample_col = group_vars[-1]
+        print(f"[scagg] size check: using {sample_col!r} as the donor column "
+              "(set sample_col to change)", flush=True)
+    if sample_col not in group_vars:
+        raise ValueError(f"sample_col={sample_col!r} must be one of group_vars {group_vars}")
+    X = adata.X if layer is None else adata.layers[layer]
+    if from_log:
+        X = _recover_counts(X, adata.obs, total_col, scale_factor)
+    return _estimate_cell_size(adata, sample_col, group_vars=group_vars,
+                               response_frac=response_frac, counts=X, **kwargs)
 
 
 def make_metacells_by_num(

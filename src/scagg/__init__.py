@@ -16,10 +16,12 @@ from ._metacells import (
     make_metacells_by_size,
     make_metacells_by_num,
 )
+from ._size_check import estimate_cell_size
 
 __all__ = [
     "make_pseudobulk",
     "make_metacells_by_size",
     "make_metacells_by_num",
+    "estimate_cell_size",
     "__version__",
 ]

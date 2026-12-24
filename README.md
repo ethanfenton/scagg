@@ -366,6 +366,46 @@ is about to sum has non-integer values and `from_log` is off.
 In R, `from_log = TRUE` reads the `data` layer instead of `counts`. It is not
 needed for SCT assays, whose `counts` layer already holds corrected counts.
 
+### Choosing the metacell size (optional)
+
+`cell_size` defaults to 10 cells per metacell. To pick it from your data
+instead, set `optimize_size=True`:
+
+```python
+mc = scagg.make_metacells_by_size(
+    adata, group_vars=["cell_type", "sample"],
+    optimize_size=True,       # run the size check (off by default)
+    response_frac=0.3,        # assumed share of a cluster's treated cells that respond
+    sample_col="sample",      # donor column (default: last of group_vars)
+    size_check_kwargs={"condition_col": "condition", "control": "ctrl"},
+    method="similarity", use_rep="X_pca", layer="counts",
+)
+mc.uns["scagg_cell_size"]               # the size used
+mc.uns["scagg_size_check"]["per_cluster"]  # best size per cell type
+```
+
+The check plants a known partial response into your own counts, only by
+binomially thinning them, so depth, sparsity and donor structure stay as they
+are. It then builds similarity metacells at candidate sizes (3 to 200 cells
+per metacell, skipping sizes that leave fewer than 5 metacells per donor),
+runs the donor-level tail test, and keeps the size that finds the most
+planted genes at 5 % FDR. It averages over 8 random donor splits, needs at
+least 4 donors per cluster, and takes from a few seconds up to about half a
+minute per cluster for ~8,000 cells.
+
+- `response_frac`: a lower value (sparse responses) favours smaller
+  metacells, and a higher value favours larger ones.
+- `condition_col` / `control`: run the check on control cells only, so real
+  treatment effects don't influence it. Without them, all donors are used.
+- `scagg.estimate_cell_size(adata, "sample", group_vars="cell_type")` runs
+  the check alone and returns the recommendation and per-size results.
+
+In simulations covering 1,000 to 16,000 UMIs per cell and about 100 to 1,000
+cells per donor, the size it picked reached on average 96 % of the power of
+the best size. The best size grew with the number of cells per donor (about
+10 for ~100 cells per donor, 30 for ~300, 80 for ~1,000) and changed little
+with depth. The size check is available in Python only for now.
+
 ### Access results
 
 ```python
@@ -390,6 +430,13 @@ scagg metacells-by-size \
   --group-vars cell_type sample \
   --cell-size 10 \
   --save-membership results/mc_membership.csv
+
+# Metacells by size, with the size picked from the data
+scagg metacells-by-size \
+  --input data.h5ad --output results/mc.h5ad \
+  --group-vars cell_type sample \
+  --method similarity --optimize-size --response-frac 0.3 \
+  --condition-col condition --control ctrl
 
 # Metacells by count
 scagg metacells-by-num \
