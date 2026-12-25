@@ -8,12 +8,13 @@ on:
 
 jobs:
   test:
-    name: Python ${{ matrix.python-version }} / ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
+    # macOS runs separately (macos.yml): hosted macOS runners are often
+    # unavailable, which cancelled jobs here and marked whole runs as failed.
+    name: Python ${{ matrix.python-version }} / ubuntu-latest
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
         python-version: ["3.10", "3.11", "3.12"]
 
     steps:
