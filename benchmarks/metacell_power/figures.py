@@ -78,7 +78,8 @@ def method_handles(line=False):
 
 def legend(ax, handles, **kw):
     kw.setdefault("loc", "upper right")
-    return ax.legend(handles=handles, frameon=False, fontsize=9.5, labelcolor=TEXT,
+    kw.setdefault("frameon", False)
+    return ax.legend(handles=handles, fontsize=9.5, labelcolor=TEXT,
                      handletextpad=0.5, borderaxespad=0.2, **kw)
 
 
@@ -273,15 +274,19 @@ def fig_sweet(met, out):
     x = np.arange(len(SIZES))
     y = curve("f30")
     fig, ax = plt.subplots(figsize=(8.2, 4.4))
-    best = int(np.nanargmax(y[:-1]))
-    ax.axvspan(best - 1.45, best + 0.45, color=MC, alpha=0.07, lw=0)
-    ax.text(best - 0.5, 0.97, "best here", ha="center", va="top", color=MC, fontsize=9.5,
+    # shade every metacell size within 2 points of the best one
+    mcy = y[1:-1]
+    near = np.nonzero(mcy >= np.nanmax(mcy) - 0.02)[0] + 1
+    lo, hi = near.min(), near.max()
+    ax.axvspan(lo - 0.45, hi + 0.45, color=MC, alpha=0.07, lw=0)
+    ax.text((lo + hi) / 2, 0.97, "best here", ha="center", va="top", color=MC, fontsize=9.5,
             weight="semibold")
     ax.plot(x[:-1], y[:-1], color=MC, lw=2.5, zorder=3)
     ax.plot(x[-2:], y[-2:], color=MC, lw=1.5, ls=(0, (2, 2)), zorder=2)
     ax.scatter(x, y, s=70, color=size_colors(), edgecolor="white", lw=2, zorder=4)
     legend(ax, method_handles() + [Line2D([], [], color=MC, lw=2.5,
-                                          label="genes found, 30 % of\ntreated cells respond")])
+                                          label="genes found, 30 % of\ntreated cells respond")],
+           loc="upper left", frameon=True, facecolor="white", edgecolor="none", framealpha=1)
     ax.set_xticks(x, SIZE_LAB)
     ax.set_xlabel("cells pooled per unit   (1 = single cells, all = pseudobulk)")
     ax.set_ylabel("true DE genes found (5 % FDR)")
