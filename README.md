@@ -106,13 +106,15 @@ Pooling just 5 similar cells cuts zero values from 59 % to 9 %. With 10 or
 more cells, they disappear for the median gene, and noise within a donor
 falls 3–4×.
 
-#### 3. Pool 10–20 cells
+#### 3. Metacell size matters
 
-![Sweet spot](benchmarks/metacell_power/figures/fig4_sweet_spot.png)
+![Genes found vs cells per metacell](benchmarks/metacell_power/figures/fig4_sweet_spot.png)
 
 Too few cells per metacell and the data stay sparse. Too many and
-responders are mixed back in with non-responders. Pooling 10–20 cells
-worked best here, with about 150–500 cells per donor.
+responders are mixed back in with non-responders. With 30 % of treated
+cells responding and about 150–500 cells per donor, 10–20 cells per
+metacell worked best. (When every cell responds, larger units keep
+helping and pseudobulk is best, as in section 1.)
 
 **Larger datasets often need larger metacells.** The best size grows with
 the number of cells per donor: in further simulations it was about 10 cells
