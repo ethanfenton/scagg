@@ -134,6 +134,21 @@ The metacell test compares **donors**, not cells, so it keeps false
 positives at or below the 5 % target. Treating single cells as replicates
 does not.
 
+#### 5. The gain comes from grouping similar cells
+
+![Similarity vs random metacells vs pseudobulk](benchmarks/metacell_grid/figures/fig_patterns.png)
+
+Pooling cells is not enough on its own. With 30 % of treated cells
+responding with a 2–7× change, metacells grouped by similarity found
+36–55 % of the true DE genes. Metacells grouped randomly (still within each
+donor and cell type) and pseudobulk found 15–18 %. This held in all three
+cases: every responding cell changing the same genes, and different cells
+changing different genes, either partly tied to cell state or unrelated to
+it. The same held in other settings where 20–50 % of cells respond with a
+medium or large change. With small changes, only 10 % of cells responding,
+or every cell responding, similarity metacells gave no advantage. Full grid
+and code: [`benchmarks/metacell_grid/`](benchmarks/metacell_grid).
+
 
 ### How to use it
 
@@ -154,7 +169,11 @@ res <- make_metacells_by_size(seurat_obj, group_vars = c("cell_type", "sample"),
 ```
 
 **2. Summarise each donor.** For each donor and gene, take the 90th and 10th
-percentile of metacell log-CPM. That gives one value per donor.
+percentile of metacell log-CPM. That gives one value per donor. Normalise
+library sizes per donor first: multiply each metacell's library size by
+its donor's normalisation factor (edgeR TMM or median-of-ratios on the
+pseudobulk counts). Without it, a large change in most cells shifts every
+other gene's CPM and inflates false positives.
 
 **3. Compare donors with limma.** Run `lmFit` + `eBayes(trend = TRUE)` once on
 the 90th and once on the 10th percentile, then combine as
@@ -190,7 +209,9 @@ What doesn't help:
   up to 200 cells and 12 datasets.
 - **Fair comparison:** power is measured at a matched 5 % false discovery
   rate.
-- **Code and full results:** [`benchmarks/metacell_power/`](benchmarks/metacell_power).
+- **Code and full results:** [`benchmarks/metacell_power/`](benchmarks/metacell_power);
+  similarity vs random metacells across effect sizes and gene patterns:
+  [`benchmarks/metacell_grid/`](benchmarks/metacell_grid).
 
 ---
 
