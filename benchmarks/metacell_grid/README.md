@@ -1,8 +1,7 @@
 # Metacell grid benchmark
 
-The code and results behind the README paragraph
-[The gain comes from grouping similar cells](../../README.md#5-the-gain-comes-from-grouping-similar-cells)
-It asks when metacells grouped by similarity beat pseudobulk and metacells
+The code and results behind the README's
+[Why metacells?](../../README.md#why-metacells) results. It asks when metacells grouped by similarity beat pseudobulk and metacells
 grouped randomly, across effect sizes, shares of responding cells and ways
 the response is spread over genes and cells.
 
@@ -19,13 +18,14 @@ as independent replicates.
 | **Metacells grouped randomly** | `method="random"`: same sizes, cells picked at random. Like the similarity version, it only pools cells from the same donor and cell type |
 | **Pseudobulk** | all of a donor's cells summed, then limma-voom |
 
-Both metacell versions use the same donor-level tail test: for each donor
+Both metacell versions use the same donor-level limma-voom test
+([`docs/metacell_voom_test.R`](../../docs/metacell_voom_test.R)): for each donor
 and gene, take the 90th and 10th percentile of metacell log-CPM, compare
 donors between conditions with limma-voom, and combine as
 `p = min(1, 2 × min(p_upper, p_lower))`.
 
 - **voom weights for percentiles.** voom needs counts and library sizes,
-  but the tail test gives limma one percentile value per donor. Each
+  but the test gives limma one percentile value per donor. Each
   percentile comes from one metacell (or interpolates two), so it carries
   that metacell's library size. `de_grid.R` then applies voom's own steps:
   fit the mean–variance trend, and weight each value by the trend at its
