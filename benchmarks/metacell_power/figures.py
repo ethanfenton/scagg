@@ -7,7 +7,7 @@ Writes:
   fig1_example_gene.png    one responding gene at three resolutions
   fig2_power.png           genes found vs fraction of cells responding
   fig3_sparsity.png        zeros and within-donor noise vs cells pooled
-  fig4_sweet_spot.png      genes found vs cells per metacell
+  fig4_sweet_spot.png      genes found vs cells per metacell (needs size_curve.py first)
   fig5_false_positives.png false-positive rate with no true effect
 
 Colour = method everywhere: single cells (orange), scagg metacells (blue),
@@ -262,33 +262,32 @@ def fig_sparsity(noise, out):
 
 # ── fig 4: sweet spot ───────────────────────────────────────────────────────
 
-def fig_sweet(met, out):
-    def curve(scen):
-        out_ = []
-        for s in SIZES:
-            m = "voom_pb" if s == "pb" else f"tail_{s}"
-            out_.append(met[(met.scenario == scen) & (met.method == m)]["power_fdr05"].mean())
-        return np.array(out_)
-
+def fig_sweet(res, out):
+    """Genes found vs cells per metacell, from size_curve.py."""
     from matplotlib.lines import Line2D
-    x = np.arange(len(SIZES))
-    y = curve("f30")
-    fig, ax = plt.subplots(figsize=(8.2, 4.4))
-    ax.plot(x[:-1], y[:-1], color=MC, lw=2.5, zorder=3)
-    ax.plot(x[-2:], y[-2:], color=MC, lw=1.5, ls=(0, (2, 2)), zorder=2)
-    ax.scatter(x, y, s=70, color=size_colors(), edgecolor="white", lw=2, zorder=4)
-    legend(ax, method_handles() + [Line2D([], [], color=MC, lw=2.5,
-                                          label="genes found, 30 % of\ntreated cells respond")],
-           loc="upper left", frameon=True, facecolor="white", edgecolor="none", framealpha=1)
-    ax.set_xticks(x, SIZE_LAB)
-    ax.set_xlabel("cells pooled per unit   (1 = single cells, all = pseudobulk)")
+    d = pd.read_csv(res / "size_curve.csv", keep_default_na=False, dtype={"size": str})
+    g = d.groupby("size", sort=False)["power"].agg(["mean", "sem"])
+    order = list(g.index)
+    y, e = g["mean"].values, g["sem"].values
+    x = np.arange(len(order))
+    fig, ax = plt.subplots(figsize=(9, 4.4))
+    ax.fill_between(x[1:-1], (y - e)[1:-1], (y + e)[1:-1], color=MC, alpha=0.15, lw=0)
+    ax.plot(x[1:-1], y[1:-1], color=MC, lw=2.5, zorder=3)
+    for sl in (slice(0, 2), slice(-2, None)):
+        ax.plot(x[sl], y[sl], color=MC, lw=1.5, ls=(0, (2, 2)), zorder=2)
+    cols = [SC] + [MC] * (len(x) - 2) + [PB]
+    ax.scatter(x, y, s=60, color=cols, edgecolor="white", lw=2, zorder=4)
+    legend(ax, method_handles(), loc="upper left", frameon=True, facecolor="white",
+           edgecolor="none", framealpha=1)
+    ax.set_xticks(x, ["1\n(single\ncells)"] + order[1:-1] + ["all\n(pseudo-\nbulk)"])
+    ax.set_xlim(-0.5, len(x) - 0.5)
+    ax.set_xlabel("cells per metacell")
     ax.set_ylabel("true DE genes found (5 % FDR)")
     ax.set_ylim(0, 1)
     ax.set_yticks([0, 0.25, 0.5, 0.75, 1], ["0", "25 %", "50 %", "75 %", "100 %"])
-    ax.set_xlim(-0.4, len(SIZES) - 0.6)
     ax.set_title("Too few cells stay sparse; too many dilute the responders")
-    subtitle(fig, ax, "30 % of treated cells respond; ~150–500 cells per donor. "
-                      "Larger datasets need larger metacells.")
+    subtitle(fig, ax, "20 % of treated cells respond; ~500–1,500 cells per donor; 8 donors; "
+                      "12 simulated datasets, ±1 SE")
     clean(ax)
     save(fig, out, "fig4_sweet_spot.png")
 
@@ -332,7 +331,7 @@ def main(res, out):
     fc = fig_example(out)
     vals = fig_power(met, out)
     n = fig_sparsity(noise, out)
-    fig_sweet(met, out)
+    fig_sweet(res, out)
     fig_null(met, out)
     met.to_csv(res / "metrics_per_rep.csv", index=False)
     print(f"example gene fold change {fc:.2f}")

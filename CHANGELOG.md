@@ -26,11 +26,17 @@
   need larger metacells, and how to run the size check.
 - README: animation showing how similarity metacells are built
   (`docs/scagg_metacells.gif`).
-- `benchmarks/metacell_power`: the simulation benchmark behind it.
+- `benchmarks/metacell_power`: the simulation benchmark behind it, including
+  `size_curve.py` for the metacell-size figure.
 
 ### Changed
 - `cell_size` in `make_metacells_by_size` now defaults to 10 in Python and
   R (it was required). CLI `--cell-size` defaults to 10.
+- README figures have legends; the metacell-size figure shows one setting
+  (20 % responders, ~500–1,500 cells per donor) with sizes up to 200 cells.
+- CI runs Linux Python and R tests on every push and pull request; macOS
+  tests run on release or by hand (`macos.yml`), since hosted macOS runners
+  were often unavailable and cancelled runs.
 
 ## 0.3.0 — 2026-10-16
 
