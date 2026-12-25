@@ -28,6 +28,9 @@
   (`docs/scagg_metacells.gif`).
 - `benchmarks/metacell_power`: the simulation benchmark behind it, including
   `size_curve.py` for the metacell-size figure.
+- `benchmarks/metacell_grid`: similarity vs randomly grouped metacells vs
+  pseudobulk across effect sizes, shares of responding cells and gene
+  patterns (tail test with limma-voom); README result 5.
 
 ### Changed
 - `cell_size` in `make_metacells_by_size` now defaults to 10 in Python and
