@@ -86,7 +86,8 @@ cells.
 | Genes found, 20 % respond | 5 % | **26 %** | 3 % |
 | False positives, no true effect (target 5 %) | 2.7 % ¹ | **3.8 %** | 5.1 % |
 
-*Genes found = share of true DE genes detected at a 5 % false discovery
+*8 donors with about 150–500 cells each; metacells of 20 cells. Genes
+found = share of true DE genes detected at a 5 % false discovery
 rate. ¹ With a donor-level test. Treating cells as independent replicates
 (Wilcoxon) gave 52 % false positives.*
 
@@ -106,13 +107,17 @@ Pooling just 5 similar cells cuts zero values from 59 % to 9 %. With 10 or
 more cells, they disappear for the median gene, and noise within a donor
 falls 3–4×.
 
-#### 3. Pool 10–20 cells
+#### 3. Metacell size matters
 
-![Sweet spot](benchmarks/metacell_power/figures/fig4_sweet_spot.png)
+![Genes found vs cells per metacell](benchmarks/metacell_power/figures/fig4_sweet_spot.png)
 
 Too few cells per metacell and the data stay sparse. Too many and
-responders are mixed back in with non-responders. Pooling 10–20 cells
-worked best here, with about 150–500 cells per donor.
+responders are mixed back in with non-responders. In this simulation, with
+20 % of treated cells responding and about 500–1,500 cells per donor,
+40–50 cells per metacell found the most genes (55 %), against 29 % at 200
+cells and 5 % for pseudobulk. When 30–50 % of cells respond, the drop comes
+later and is shallower; when 10 % or fewer respond, this test finds almost
+nothing at any size.
 
 **Larger datasets often need larger metacells.** The best size grows with
 the number of cells per donor: in further simulations it was about 10 cells
@@ -180,7 +185,9 @@ What doesn't help:
 - **Responder fraction:** only 20–100 % of treated cells carry the
   response.
 - **Same test at every resolution:** from single cells, through metacells
-  of 3–50 cells, to pseudobulk. 10 datasets per setting.
+  of 3–50 cells, to pseudobulk. 10 datasets per setting. The metacell-size
+  figure uses larger donors (about 500–1,500 cells), 20 % responders, sizes
+  up to 200 cells and 12 datasets.
 - **Fair comparison:** power is measured at a matched 5 % false discovery
   rate.
 - **Code and full results:** [`benchmarks/metacell_power/`](benchmarks/metacell_power).
