@@ -169,7 +169,11 @@ res <- make_metacells_by_size(seurat_obj, group_vars = c("cell_type", "sample"),
 ```
 
 **2. Summarise each donor.** For each donor and gene, take the 90th and 10th
-percentile of metacell log-CPM. That gives one value per donor.
+percentile of metacell log-CPM. That gives one value per donor. Normalise
+library sizes per donor first: multiply each metacell's library size by
+its donor's normalisation factor (edgeR TMM or median-of-ratios on the
+pseudobulk counts). Without it, a large change in most cells shifts every
+other gene's CPM and inflates false positives.
 
 **3. Compare donors with limma.** Run `lmFit` + `eBayes(trend = TRUE)` once on
 the 90th and once on the 10th percentile, then combine as
