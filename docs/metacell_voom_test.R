@@ -6,9 +6,10 @@
 # p = min(1, 2 * min(p_upper, p_lower)). Up-regulation in part of the cells
 # shows in the upper percentile, down-regulation in the lower one.
 #
-# Library sizes are normalised per donor (median-of-ratios on the donor
-# totals) before log-CPM. voom weights come from the library size of the
-# metacell(s) behind each percentile value.
+# Each metacell gets its own median-of-ratios size factor (as in DESeq2)
+# before log-CPM, so responding metacells dominated by a few strongly
+# changed genes don't make other genes look low. voom weights come from the
+# library size of the metacell(s) behind each percentile value.
 #
 # Usage:
 #   source("metacell_voom_test.R")
@@ -28,16 +29,11 @@ metacell_voom_test <- function(counts, donor, condition, q = 0.9) {
   stopifnot(nlevels(cond) == 2)
   design <- model.matrix(~ cond)
 
-  # per-donor normalisation factor (median-of-ratios on donor totals)
-  pb <- sapply(donors, function(d) rowSums(counts[, donor == d, drop = FALSE]))
-  ok <- rowSums(pb > 0) == ncol(pb)
-  lg <- log(pb[ok, , drop = FALSE])
-  sf <- exp(apply(lg - rowMeans(lg), 2, median))
-  tot <- colSums(pb)
-  nf <- sf / (tot / exp(mean(log(tot))))
-  nf <- nf / exp(mean(log(nf)))
+  # per-metacell size factor: median ratio to the pooled profile over well-expressed genes
+  ref <- rowSums(counts) / sum(counts) * 1e6; g <- ref >= 100
+  r <- log((counts[g, , drop = FALSE] + 0.5) / rep(colSums(counts), each = sum(g)) * 1e6) - log(ref[g])
+  sf <- exp(apply(r, 2, median)); lib <- colSums(counts) * sf / exp(mean(log(sf)))
 
-  lib <- colSums(counts) * nf[match(donor, donors)]
   prior <- lib / mean(lib)
   y <- log2(t((t(counts) + prior) / (lib + 2 * prior)) * 1e6)
 
