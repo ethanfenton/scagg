@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- README shortened (about 740 to 115 lines). Results use the limma-voom grid
+  benchmark; limma-voom is the only test it describes. Full usage, CLI, API
+  reference and the metacell algorithm moved to `docs/usage.md`.
+
+### Added
+- `docs/metacell_voom_test.R`: the donor-level limma-voom test on
+  metacells (per-metacell median-of-ratios size factors, 90th/10th
+  percentile per donor, voom weights) as one R function. Per-metacell size
+  factors keep the false discovery rate at about 5 % when large changes in
+  responding metacells would otherwise make other genes look low.
+
 ## 0.4.0 — 2026-12-24
 
 ### Added

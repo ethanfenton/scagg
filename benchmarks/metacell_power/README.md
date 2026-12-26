@@ -1,7 +1,22 @@
 # Metacell power benchmark
 
-The code and results behind the README section
-[Why metacells?](../../README.md#why-metacells-finding-responses-that-only-some-cells-show).
+The first benchmark behind the README section
+[Why metacells?](../../README.md#why-metacells): single cells vs metacells
+of 1–200 cells vs pseudobulk, sparsity, metacell size and false positives.
+It tests donors with limma-trend and no per-donor library-size
+normalisation. The README's numbers now come from
+[`../metacell_grid`](../metacell_grid), which uses limma-voom with
+normalisation; on this benchmark's settings the two agree closely (genes
+found with 20-cell metacells: 0.88 / 0.64 / 0.54 / 0.26 with normalisation
+vs 0.84 / 0.63 / 0.52 / 0.26 here, at 100 / 50 / 30 / 20 % responding).
+The README still uses `figures/fig1_example_gene.png` from here.
+
+The figures below are kept for reference.
+
+![Power vs share of responding cells](figures/fig2_power.png)
+![Zeros and noise vs cells pooled](figures/fig3_sparsity.png)
+![Genes found vs cells per metacell](figures/fig4_sweet_spot.png)
+![False positives](figures/fig5_false_positives.png)
 
 ## What it does
 
